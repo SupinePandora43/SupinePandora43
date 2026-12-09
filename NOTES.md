@@ -359,9 +359,10 @@ Three user-requested changes (2026-12-09):
   branch run only "worked" because a stray tracked copy of the raw file was
   still in the workspace). The checkout step now runs first, so the bake
   commit lands on the branch tip.
-- **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
-  SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
-  user's API id 36124472), not `github-actions[bot]`.
+- **Commit identity.** The bake commit is authored as `github-actions[bot]`
+  <41898282+github-actions[bot]@users.noreply.github.com>. (The user first
+  asked for their own noreply identity here, then reversed it the same day,
+  2026-12-09.)
 - **Background strip.** The dark gradient lives on the HTML `.items-wrapper`
   div, which ends where the content ends; the height headroom bake adds
   below it rendered as a white strip. Bake now paints a full-canvas background

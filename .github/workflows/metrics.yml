@@ -40,8 +40,8 @@ jobs:
           # Render to a scratch filename and disable the action's own commit:
           # output_action:none maps to core _action "none" = "no output action
           # apart from file on runner" (source/app/action/index.mjs:479), so
-          # exactly ONE commit per run — the one after the bake step, with the
-          # user's noreply identity. NB an empty committer_token does NOT
+          # exactly ONE commit per run — the one after the bake step. NB an
+          # empty committer_token does NOT
           # disable it: index.mjs:262 is `_token || token`, so it falls back
           # to the METRICS_TOKEN above and commits as the token owner.
           filename: github-metrics-raw.svg
@@ -409,8 +409,8 @@ jobs:
           node .github/scripts/bake-metrics.mjs github-metrics.svg
       - name: Commit baked svg
         run: |
-          git config user.name "SupinePandora43"
-          git config user.email "36124472+SupinePandora43@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- github-metrics.svg
           # record the removal of the raw file if some old run committed it
           # (--ignore-unmatch: no error when it was never tracked)
