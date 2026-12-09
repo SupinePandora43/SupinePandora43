@@ -369,3 +369,28 @@ jobs:
           # which GitHub has sunset, so the plugin dies with "Unexpected error"
           # on both the latest release and master. Re-enable only once upstream
           # fixes the query.
+      # --- bake -----------------------------------------------------------
+      # GitHub renders README/profile embeds through <img>, and an svg in
+      # <img> context never runs scripts (and never fetches external
+      # resources), so everything extras_js builds — the TG card, the badge
+      # corner, the month-smoothed stargazers curve — must exist in the
+      # committed svg as static markup. The metrics action only runs
+      # extras_js during its resize step and strips it from the output, so
+      # these steps re-run it once in headless Chrome (inlining the
+      # shields.io badges as data-URIs) and commit the static result.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Bake extras_js into static svg
+        run: |
+          npm install --no-save --loglevel=error puppeteer-core
+          node .github/scripts/bake-metrics.mjs github-metrics.svg
+      - name: Commit baked svg
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add github-metrics.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "metrics: bake extras_js into static svg (img context runs no JS)"
+            git push
+          fi

@@ -1,0 +1,133 @@
+// Bake extras_js results into the metrics svg as static markup.
+//
+// Why: GitHub renders README/profile embeds as <img src="…svg"> (camo-proxied).
+// An SVG loaded through <img> runs in "secure static mode": scripts inside it
+// never execute and external subresources are not fetched. Everything the
+// workflow's extras_js builds at view time — the SupineArt telegram card, the
+// badge corner, the month-resampled smooth stargazers curve — therefore never
+// appears on the profile page, only when the svg is opened as a document.
+//
+// This step closes the gap: it loads the committed svg in headless Chrome (the
+// same engine the metrics action's resize step uses), lets extras_js run once,
+// inlines the remote shields.io badge images as data-URIs (also blocked in
+// <img> context), removes the <script> tag so the document view cannot double-
+// apply the transforms, and writes the static svg back. Re-running on an
+// already-baked file is a no-op (detected by the missing <script> tag).
+//
+// Usage: node .github/scripts/bake-metrics.mjs <path-to-svg>
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [svgPath] = process.argv.slice(2);
+if (!svgPath) {
+  console.error('usage: node bake-metrics.mjs <path-to-svg>');
+  process.exit(2);
+}
+
+// --- load puppeteer (core preferred; fall back to full puppeteer) ---------
+async function loadPuppeteer() {
+  const { createRequire } = await import('node:module');
+  const bases = [
+    import.meta.url,
+    path.join(process.cwd(), 'bake-resolve-base.js'),
+    path.join(process.cwd(), '.github', 'scripts', 'bake-resolve-base.js'),
+  ];
+  for (const spec of ['puppeteer-core', 'puppeteer']) {
+    for (const base of bases) {
+      try {
+        const resolved = createRequire(base).resolve(spec);
+        return await import(pathToFileURL(resolved).href);
+      } catch { /* try next */ }
+    }
+  }
+  throw new Error('neither puppeteer-core nor puppeteer is resolvable');
+}
+
+// The committed svg carries extras_js only as workflow config: the metrics
+// action runs it during its resize/measure step but strips it from the output,
+// so a headless page loading the raw svg has nothing to execute. Pull the code
+// straight out of the workflow YAML (single source of truth) and inject it.
+function extractExtrasJs() {
+  const yamlPath = process.env.BAKE_EXTRAS_FILE
+    || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'workflows', 'metrics.yml');
+  const lines = fs.readFileSync(yamlPath, 'utf8').split('\n');
+  const key = lines.findIndex(l => /^\s*extras_js: \|/.test(l));
+  if (key < 0) throw new Error('extras_js block not found in ' + yamlPath);
+  const keyIndent = lines[key].search(/\S/);
+  const body = [];
+  for (let i = key + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.trim() && l.search(/\S/) <= keyIndent) break;
+    body.push(l);
+  }
+  // literal block scalar: block indent is keyIndent+2; deeper lines keep
+  // their relative indentation
+  const ded = keyIndent + 2;
+  return body.map(l => (l.startsWith(' '.repeat(ded)) ? l.slice(ded) : l)).join('\n');
+}
+
+const puppeteer = await loadPuppeteer();
+
+const CHROME_CANDIDATES = [
+  process.env.BAKE_CHROME,
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/chromium',
+].filter(Boolean);
+const executablePath = CHROME_CANDIDATES.find(p => fs.existsSync(p));
+
+const src = fs.readFileSync(svgPath, 'utf8');
+// Baked = static card markup present AND no live <script> left to re-apply it.
+// (The <style> block always mentions .tg-card as a selector, so match the
+// markup attribute, not the bare class name.)
+if (!/<script/.test(src) && /class="tg-card"/.test(src)) {
+  console.log('bake: svg already baked (static tg-card markup, no <script>) — nothing to do');
+  process.exit(0);
+}
+
+const browser = await puppeteer.launch({
+  executablePath,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+});
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 600, height: 1400 });
+  // Load the svg inside an HTML wrapper, not as a bare document: extras_js
+  // assigns innerHTML fragments, and an XML document parses those with the
+  // strict XML parser (throws on `<img ...>` without a closing tag). In an
+  // HTML body the svg parses as foreign content with lenient HTML semantics —
+  // the same environment the design was validated in.
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">${src}</body></html>`, { waitUntil: 'networkidle2', timeout: 60000 });
+  // Run the workflow's extras_js against the loaded document — exactly what
+  // the metrics action's puppeteer resize step does before measuring.
+  await page.evaluate(extractExtrasJs());
+  await page.waitForSelector('.tg-card', { timeout: 30000 });
+  await new Promise(r => setTimeout(r, 800));
+
+  // Inline remote badge images as data-URIs: <img>-context svg cannot fetch
+  // external resources, so the committed file must carry them itself.
+  const badgeSrcs = await page.evaluate(() =>
+    [...document.querySelectorAll('.badge-corner img')].map(i => i.getAttribute('src')));
+  for (const url of badgeSrcs) {
+    if (!url || url.startsWith('data:')) continue;
+    const res = await fetch(url);
+    if (!res.ok) { console.warn('bake: badge fetch failed', res.status, url); continue; }
+    const buf = Buffer.from(await res.arrayBuffer());
+    const dataUri = `data:image/svg+xml;base64,${buf.toString('base64')}`;
+    await page.evaluate((u, d) => {
+      for (const i of document.querySelectorAll('.badge-corner img'))
+        if (i.getAttribute('src') === u) i.setAttribute('src', d);
+    }, url, dataUri);
+  }
+
+  // Drop the script so a document view cannot re-apply the transforms.
+  await page.evaluate(() => document.querySelectorAll('script').forEach(s => s.remove()));
+
+  const baked = await page.evaluate(() => new XMLSerializer().serializeToString(document.querySelector('svg')));
+  fs.writeFileSync(svgPath, baked.endsWith('\n') ? baked : baked + '\n');
+  console.log(`bake: wrote static svg (${baked.length} chars, ${badgeSrcs.length} badges inlined)`);
+} finally {
+  await browser.close();
+}
