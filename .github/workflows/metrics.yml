@@ -381,6 +381,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          # checkout@v4 defaults to github.sha — the commit the run started
+          # at, which for a re-run carries the PREVIOUS baked svg. We need
+          # the live branch tip, i.e. the fresh svg the metrics step just
+          # pushed, so bake sees the unbaked file.
+          ref: ${{ github.ref_name }}
       - name: Bake extras_js into static svg
         run: |
           npm install --no-save --loglevel=error puppeteer-core
@@ -392,5 +397,7 @@ jobs:
           git add github-metrics.svg
           if ! git diff --cached --quiet; then
             git commit -m "metrics: bake extras_js into static svg (img context runs no JS)"
-            git push
+            # explicit refspec: a checkout with an explicit ref may leave a
+            # detached HEAD, where a bare `git push` refuses to run
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
           fi
