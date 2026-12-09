@@ -347,6 +347,12 @@ Three user-requested changes (2026-12-09):
 - **README image links to the profile.** The metrics `<img>` is wrapped in
   `<a href="https://github.com/SupinePandora43">` (user's choice, 2026-12-09)
   so clicking it navigates to the profile instead of opening the raw svg.
+  After the merge to main the img src points at the main ref.
+- **Checkout must precede the metrics step.** checkout@v4 cleans untracked
+  workspace files; the fresh raw svg is untracked when the action writes it,
+  so checking out after the action deletes it (`mv: cannot stat
+  'github-metrics-raw.svg'` — first run on main, 48314974313). The checkout
+  step now runs first, the action renders after it.
 - **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
   SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
   user's API id 36124472), not `github-actions[bot]`.

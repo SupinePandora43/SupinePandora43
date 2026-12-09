@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 # The bake step below commits the rendered svg back into this repo using
-# GITHUB_TOKEN (the action itself no longer commits — committer_token is
-# empty), so the token needs write access to contents.
+# GITHUB_TOKEN (the action itself no longer commits — output_action: none),
+# so the token needs write access to contents.
 permissions:
   contents: write
 
@@ -24,6 +24,15 @@ jobs:
   github-metrics:
     runs-on: ubuntu-latest
     steps:
+      # MUST run before the metrics step: checkout@v4 cleans untracked files
+      # from the workspace, and the fresh raw svg (filename input below) is
+      # untracked at that point — checking out afterwards deletes it (this
+      # broke the first run on main). The branch tip is checked out so the
+      # bake commit lands on top of the newest state.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ github.ref_name }}
       - uses: lowlighter/metrics@latest
         with:
           # Your GitHub token
@@ -386,14 +395,6 @@ jobs:
       # extras_js during its resize step and strips it from the output, so
       # these steps re-run it once in headless Chrome (inlining the
       # shields.io badges as data-URIs) and commit the static result.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          # checkout@v4 defaults to github.sha — the commit the run started
-          # at. The live branch tip is needed so the bake commit lands on
-          # top of the newest branch state; the fresh raw svg arrives as an
-          # untracked file from the metrics step (mv, see below).
-          ref: ${{ github.ref_name }}
       - name: Bake extras_js into static svg
         run: |
           npm install --no-save --loglevel=error puppeteer-core
