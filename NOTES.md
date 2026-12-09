@@ -335,9 +335,15 @@ Three user-requested changes (2026-12-09):
 - **One commit per run.** The metrics action used to push its own commit
   ("Update github-metrics.svg") and then the bake step pushed a second one.
   Now the action renders to a scratch path (`filename: github-metrics-raw.svg`)
-  with its own push disabled (`committer_token: ""`); the bake step
-  `mv`s the raw file onto `github-metrics.svg`, bakes it, and commits — the
-  only commit of the run. The scratch file never enters the tree.
+  with its output action disabled (`output_action: none` — core `_action`
+  "none" = "no output action apart from file on runner",
+  source/app/action/index.mjs:479); the bake step `mv`s the raw file onto
+  `github-metrics.svg`, bakes it, and commits — the only commit of the run.
+  The scratch file never enters the tree (the commit step stages it with
+  `-A` so the removal of the one raw file an earlier run committed is
+  recorded too). NB `committer_token: ""` does NOT disable the action's
+  commit: index.mjs:262 is `_token || token`, so an empty value falls back
+  to `token` (METRICS_TOKEN) and it commits as the token owner.
 - **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
   SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
   user's API id 36124472), not `github-actions[bot]`.

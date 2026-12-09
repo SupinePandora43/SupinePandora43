@@ -28,11 +28,15 @@ jobs:
         with:
           # Your GitHub token
           token: ${{ secrets.METRICS_TOKEN }}
-          # Render to a scratch filename and disable the action's own commit
-          # (empty committer token): exactly ONE commit per run — the one
-          # after the bake step, with the user's noreply identity.
+          # Render to a scratch filename and disable the action's own commit:
+          # output_action:none maps to core _action "none" = "no output action
+          # apart from file on runner" (source/app/action/index.mjs:479), so
+          # exactly ONE commit per run — the one after the bake step, with the
+          # user's noreply identity. NB an empty committer_token does NOT
+          # disable it: index.mjs:262 is `_token || token`, so it falls back
+          # to the METRICS_TOKEN above and commits as the token owner.
           filename: github-metrics-raw.svg
-          committer_token: ""
+          output_action: none
 
           user: SupinePandora43
           template: classic
@@ -401,7 +405,9 @@ jobs:
         run: |
           git config user.name "SupinePandora43"
           git config user.email "36124472+SupinePandora43@users.noreply.github.com"
-          git add github-metrics.svg
+          # -A also records the removal of the raw file (a run before the
+          # output_action:none fix accidentally committed it to the branch)
+          git add -A -- github-metrics.svg github-metrics-raw.svg
           if ! git diff --cached --quiet; then
             git commit -m "metrics: render + bake extras_js into static svg (one commit per run)"
             # explicit refspec: a checkout with an explicit ref may leave a
