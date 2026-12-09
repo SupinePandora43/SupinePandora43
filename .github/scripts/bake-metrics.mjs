@@ -125,6 +125,52 @@ try {
   // Drop the script so a document view cannot re-apply the transforms.
   await page.evaluate(() => document.querySelectorAll('script').forEach(s => s.remove()));
 
+  // Two repairs the template cannot do for itself:
+  // 1) height: extras_js appends content (TG card, badge corner) below the
+  //    sections the template measured, so the height attribute clips the
+  //    bottom of the drawing (reactions ring). Measure the real painted
+  //    bottom and grow the canvas.
+  // 2) clickable links: an HTML <a> inside foreignObject never navigates in
+  //    a standalone svg document (Chrome), but an SVG <a> does. Overlay a
+  //    transparent SVG <a> on every HTML link region so the card and badge
+  //    links work when the svg is opened as a document. (Inside an <img>
+  //    nothing in an svg is clickable at all — browser limitation.)
+  await page.evaluate(() => {
+    const svg = document.querySelector('svg');
+    const NS = 'http://www.w3.org/2000/svg';
+    const r = svg.getBoundingClientRect();
+    let bottom = 0;
+    for (const el of svg.querySelectorAll('*')) {
+      const b = el.getBoundingClientRect().bottom - r.top;
+      if (b > bottom) bottom = b;
+    }
+    const need = Math.ceil(bottom) + 4;
+    const cur = parseInt(svg.getAttribute('height'), 10);
+    if (need > cur) {
+      svg.setAttribute('height', String(need));
+      if (svg.hasAttribute('viewBox'))
+        svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width')} ${need}`);
+    }
+    const fo = svg.querySelector('foreignObject');
+    if (!fo) return;
+    for (const a of fo.querySelectorAll('a[href]')) {
+      const ar = a.getBoundingClientRect();
+      if (!ar.width || !ar.height) continue;
+      const sa = document.createElementNS(NS, 'a');
+      sa.setAttribute('href', a.getAttribute('href'));
+      const rect = document.createElementNS(NS, 'rect');
+      rect.setAttribute('x', String(ar.left - r.left));
+      rect.setAttribute('y', String(ar.top - r.top));
+      rect.setAttribute('width', String(ar.width));
+      rect.setAttribute('height', String(ar.height));
+      rect.setAttribute('fill', 'transparent');
+      rect.setAttribute('pointer-events', 'all');
+      rect.setAttribute('style', 'cursor:pointer');
+      sa.appendChild(rect);
+      svg.appendChild(sa);
+    }
+  });
+
   const baked = await page.evaluate(() => new XMLSerializer().serializeToString(document.querySelector('svg')));
   fs.writeFileSync(svgPath, baked.endsWith('\n') ? baked : baked + '\n');
   console.log(`bake: wrote static svg (${baked.length} chars, ${badgeSrcs.length} badges inlined)`);
