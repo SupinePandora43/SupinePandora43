@@ -24,11 +24,11 @@ jobs:
   github-metrics:
     runs-on: ubuntu-latest
     steps:
-      # MUST run before the metrics step: checkout@v4 cleans untracked files
-      # from the workspace, and the fresh raw svg (filename input below) is
-      # untracked at that point — checking out afterwards deletes it (this
-      # broke the first run on main). The branch tip is checked out so the
-      # bake commit lands on top of the newest state.
+      # First step: the bake commit below lands on the branch tip. (The
+      # metrics render does NOT touch the workspace — it lands in the
+      # runner's /metrics_renders, mounted into the container by
+      # source/app/action/run.sh:89 — so the bake step picks the raw svg up
+      # from there.)
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -398,9 +398,11 @@ jobs:
       - name: Bake extras_js into static svg
         run: |
           npm install --no-save --loglevel=error puppeteer-core
-          # the action rendered to github-metrics-raw.svg (see filename input);
+          # the action's docker run mounts the runner's /metrics_renders as
+          # the container's /renders (source/app/action/run.sh:89), so the
+          # raw svg (filename input) lands there — NOT in the workspace;
           # move it into place and bake that
-          mv github-metrics-raw.svg github-metrics.svg
+          mv /metrics_renders/github-metrics-raw.svg github-metrics.svg
           node .github/scripts/bake-metrics.mjs github-metrics.svg
       - name: Commit baked svg
         run: |

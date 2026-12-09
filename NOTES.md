@@ -348,11 +348,15 @@ Three user-requested changes (2026-12-09):
   `<a href="https://github.com/SupinePandora43">` (user's choice, 2026-12-09)
   so clicking it navigates to the profile instead of opening the raw svg.
   After the merge to main the img src points at the main ref.
-- **Checkout must precede the metrics step.** checkout@v4 cleans untracked
-  workspace files; the fresh raw svg is untracked when the action writes it,
-  so checking out after the action deletes it (`mv: cannot stat
-  'github-metrics-raw.svg'` — first run on main, 48314974313). The checkout
-  step now runs first, the action renders after it.
+- **The raw svg lands in `/metrics_renders`, not the workspace.** The action
+  is composite: its run.sh mounts the runner's `/metrics_renders` as the
+  container's `/renders` (source/app/action/run.sh:89), and with
+  `output_action: none` nothing copies the file into the workspace — the
+  bake step therefore `mv`s it from `/metrics_renders/github-metrics-raw.svg`
+  (runs 48314974313 / 48315421544 failed with `mv: cannot stat
+  'github-metrics-raw.svg'`; an earlier branch run only "worked" because a
+  stray tracked copy of the raw file was still in the workspace). The
+  checkout step now runs first, so the bake commit lands on the branch tip.
 - **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
   SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
   user's API id 36124472), not `github-actions[bot]`.
