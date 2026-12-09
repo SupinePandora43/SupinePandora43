@@ -154,6 +154,18 @@ try {
       if (svg.hasAttribute('viewBox'))
         svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width')} ${need}`);
     }
+    // 3) background: the dark gradient lives on the HTML .items-wrapper div,
+    //    which only spans the content; the headroom strip below it would
+    //    render white/transparent. Paint a full-canvas rect in the wrapper's
+    //    bottom colour underneath everything — the wrapper gradient ends in
+    //    exactly that colour, so the seam is invisible.
+    const bg = document.createElementNS(NS, 'rect');
+    bg.setAttribute('x', '0');
+    bg.setAttribute('y', '0');
+    bg.setAttribute('width', svg.getAttribute('width') || '480');
+    bg.setAttribute('height', String(Math.max(need, cur)));
+    bg.setAttribute('fill', '#0a0e15');
+    svg.insertBefore(bg, svg.firstChild);
     const fo = svg.querySelector('foreignObject');
     if (!fo) return;
     for (const a of fo.querySelectorAll('a[href]')) {

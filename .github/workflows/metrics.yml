@@ -14,8 +14,9 @@ concurrency:
   group: metrics
   cancel-in-progress: true
 
-# The action commits the rendered svg back into this repo using GITHUB_TOKEN,
-# so the token needs write access to contents.
+# The bake step below commits the rendered svg back into this repo using
+# GITHUB_TOKEN (the action itself no longer commits — committer_token is
+# empty), so the token needs write access to contents.
 permissions:
   contents: write
 
@@ -27,8 +28,11 @@ jobs:
         with:
           # Your GitHub token
           token: ${{ secrets.METRICS_TOKEN }}
-          # GITHUB_TOKEN is auto-generated, scoped to this repo, and used to push the rendered svg
-          committer_token: ${{ secrets.GITHUB_TOKEN }}
+          # Render to a scratch filename and disable the action's own commit
+          # (empty committer token): exactly ONE commit per run — the one
+          # after the bake step, with the user's noreply identity.
+          filename: github-metrics-raw.svg
+          committer_token: ""
 
           user: SupinePandora43
           template: classic
@@ -382,21 +386,24 @@ jobs:
         with:
           fetch-depth: 1
           # checkout@v4 defaults to github.sha — the commit the run started
-          # at, which for a re-run carries the PREVIOUS baked svg. We need
-          # the live branch tip, i.e. the fresh svg the metrics step just
-          # pushed, so bake sees the unbaked file.
+          # at. The live branch tip is needed so the bake commit lands on
+          # top of the newest branch state; the fresh raw svg arrives as an
+          # untracked file from the metrics step (mv, see below).
           ref: ${{ github.ref_name }}
       - name: Bake extras_js into static svg
         run: |
           npm install --no-save --loglevel=error puppeteer-core
+          # the action rendered to github-metrics-raw.svg (see filename input);
+          # move it into place and bake that
+          mv github-metrics-raw.svg github-metrics.svg
           node .github/scripts/bake-metrics.mjs github-metrics.svg
       - name: Commit baked svg
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "SupinePandora43"
+          git config user.email "36124472+SupinePandora43@users.noreply.github.com"
           git add github-metrics.svg
           if ! git diff --cached --quiet; then
-            git commit -m "metrics: bake extras_js into static svg (img context runs no JS)"
+            git commit -m "metrics: render + bake extras_js into static svg (one commit per run)"
             # explicit refspec: a checkout with an explicit ref may leave a
             # detached HEAD, where a bare `git push` refuses to run
             git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
