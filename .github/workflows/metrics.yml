@@ -126,9 +126,9 @@ jobs:
           # if either is ever enabled, scope this selector further.
           # The last four rules: anchor .items-wrapper for .badge-corner (the
           # shields badges injected by extras_js, stacked in the empty
-          # top-right corner), size those badges, and hide the footer
-          # sentence "These metrics … include private contributions" (the
-          # "Last updated …" line stays).
+          # top-right corner), size those badges, and hide the whole
+          # footer block ("These metrics … include private contributions"
+          # AND the "Last updated …" line — user asked for both gone).
           extras_css: >-
             .stargazers .column.chart:nth-of-type(2){display:none}
             .stargazers h3{display:none}
@@ -137,7 +137,7 @@ jobs:
             .items-wrapper{position:relative}
             .badge-corner{position:absolute;top:162px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
             .badge-corner img{height:19px;opacity:.95} .badge-corner a:first-child{margin-bottom:16px} .tg-verified{position:absolute;left:16px;top:14px;width:22px;height:22px}
-            footer span:first-child{display:none}
+            footer{display:none}
             .items-wrapper{background:radial-gradient(ellipse at 28% 30%,rgba(23,147,209,.16),rgba(23,147,209,0) 55%),linear-gradient(180deg,#111a28,#0a0e15);color:#dce6f0;font-family:'DejaVu Sans',sans-serif}
             .items-wrapper::before{content:'';display:block;height:5px;background:linear-gradient(90deg,#1793d1,#2aabee 55%,#1793d1)}
             h2,h3,h2.field,h3.field{color:#79c0ff}

@@ -144,7 +144,10 @@ try {
       const b = el.getBoundingClientRect().bottom - r.top;
       if (b > bottom) bottom = b;
     }
-    const need = Math.ceil(bottom) + 4;
+    // +13 = 9px user-requested headroom (fonts render taller on other
+    // machines, pushing the reactions gauges past the fixed height) plus
+    // the original 4px margin.
+    const need = Math.ceil(bottom) + 13;
     const cur = parseInt(svg.getAttribute('height'), 10);
     if (need > cur) {
       svg.setAttribute('height', String(need));
