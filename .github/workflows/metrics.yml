@@ -411,9 +411,10 @@ jobs:
         run: |
           git config user.name "SupinePandora43"
           git config user.email "36124472+SupinePandora43@users.noreply.github.com"
-          # -A also records the removal of the raw file (a run before the
-          # output_action:none fix accidentally committed it to the branch)
-          git add -A -- github-metrics.svg github-metrics-raw.svg
+          git add -A -- github-metrics.svg
+          # record the removal of the raw file if some old run committed it
+          # (--ignore-unmatch: no error when it was never tracked)
+          git rm -q --cached --ignore-unmatch github-metrics-raw.svg
           if ! git diff --cached --quiet; then
             git commit -m "metrics: render + bake extras_js into static svg (one commit per run)"
             # explicit refspec: a checkout with an explicit ref may leave a
