@@ -1,1 +1,1 @@
-<a href="https://github.com/SupinePandora43"><img src="https://raw.githubusercontent.com/SupinePandora43/SupinePandora43/metrics-redesign/github-metrics.svg" alt="Metrics" /></a>
+<a href="https://github.com/SupinePandora43"><img src="https://raw.githubusercontent.com/SupinePandora43/SupinePandora43/main/github-metrics.svg" alt="Metrics" /></a>
