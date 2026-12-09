@@ -354,9 +354,11 @@ Three user-requested changes (2026-12-09):
   `output_action: none` nothing copies the file into the workspace — the
   bake step therefore `mv`s it from `/metrics_renders/github-metrics-raw.svg`
   (runs 48314974313 / 48315421544 failed with `mv: cannot stat
-  'github-metrics-raw.svg'`; an earlier branch run only "worked" because a
-  stray tracked copy of the raw file was still in the workspace). The
-  checkout step now runs first, so the bake commit lands on the branch tip.
+  'github-metrics-raw.svg'`, 48315788338 with `Permission denied` — the dir
+  is root-owned, so the bake step does `sudo mv` + `sudo chown`; an earlier
+  branch run only "worked" because a stray tracked copy of the raw file was
+  still in the workspace). The checkout step now runs first, so the bake
+  commit lands on the branch tip.
 - **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
   SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
   user's API id 36124472), not `github-actions[bot]`.

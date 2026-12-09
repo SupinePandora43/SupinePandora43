@@ -402,7 +402,10 @@ jobs:
           # the container's /renders (source/app/action/run.sh:89), so the
           # raw svg (filename input) lands there — NOT in the workspace;
           # move it into place and bake that
-          mv /metrics_renders/github-metrics-raw.svg github-metrics.svg
+          # /metrics_renders is root-owned (run.sh does sudo mkdir), so sudo
+          # is needed to move the file out, and chown back for the bake step
+          sudo mv /metrics_renders/github-metrics-raw.svg github-metrics.svg
+          sudo chown "$(id -u):$(id -g)" github-metrics.svg
           node .github/scripts/bake-metrics.mjs github-metrics.svg
       - name: Commit baked svg
         run: |
