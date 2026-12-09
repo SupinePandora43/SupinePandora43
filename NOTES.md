@@ -344,6 +344,9 @@ Three user-requested changes (2026-12-09):
   recorded too). NB `committer_token: ""` does NOT disable the action's
   commit: index.mjs:262 is `_token || token`, so an empty value falls back
   to `token` (METRICS_TOKEN) and it commits as the token owner.
+- **README image links to the profile.** The metrics `<img>` is wrapped in
+  `<a href="https://github.com/SupinePandora43">` (user's choice, 2026-12-09)
+  so clicking it navigates to the profile instead of opening the raw svg.
 - **Commit identity.** Commits are authored as `SupinePandora43 <36124472+
   SupinePandora43@users.noreply.github.com>` (GitHub noreply pair from the
   user's API id 36124472), not `github-actions[bot]`.

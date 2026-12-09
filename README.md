@@ -1,1 +1,1 @@
-![Metrics](https://raw.githubusercontent.com/SupinePandora43/SupinePandora43/metrics-redesign/github-metrics.svg)
+<a href="https://github.com/SupinePandora43"><img src="https://raw.githubusercontent.com/SupinePandora43/SupinePandora43/metrics-redesign/github-metrics.svg" alt="Metrics" /></a>
